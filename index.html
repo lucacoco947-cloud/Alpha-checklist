@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3b2419">
+<meta name="description" content="Checklist diário Alpha">
+<link rel="icon" type="image/png" href="alpha-icon.png">
+<link rel="apple-touch-icon" href="alpha-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Alpha • Checklist</title>
+<style>
+:root{--coffee:#3b2419;--cream:#fff6e8;--tan:#d8b98b;--ink:#302016;--muted:#806d5c;--green:#28785b}
+*{box-sizing:border-box}body{margin:0;background:#f5eee5;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(135deg,#2c190f,#68452e);color:white;padding:22px 18px 25px;border-radius:0 0 24px 24px}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:58px;height:58px;border-radius:15px;object-fit:cover;border:1px solid #e7d1ad}
+h1{font-size:22px;margin:0}.sub{margin:3px 0 0;color:#ead9c2;font-size:13px}
+main{max-width:720px;margin:0 auto;padding:16px}
+.progress-card,.section,.history{background:white;border:1px solid #eadfd2;border-radius:17px;padding:16px;margin-bottom:14px;box-shadow:0 3px 12px #3b24190b}
+.progress-line{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:700}
+.track{height:11px;background:#eee5db;border-radius:20px;overflow:hidden;margin-top:11px}.bar{height:100%;width:0;background:linear-gradient(90deg,#9c7047,#28785b);transition:width .2s}
+.section h2{font-size:16px;margin:0 0 10px;color:#69452e}
+.task{padding:12px 0;border-top:1px solid #f0e9e1}.task:first-of-type{border-top:0}
+.tasktop{display:flex;align-items:flex-start;gap:10px}.task input[type=checkbox]{width:21px;height:21px;accent-color:var(--green);margin:1px 0 0;flex-shrink:0}
+.taskname{font-size:14px;font-weight:650;line-height:1.35;flex:1}.task.done .taskname{color:#7d8b81;text-decoration:line-through}
+.task-actions{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0 0 31px}
+.smallbtn{border:1px solid #d8c7b5;background:#fffaf4;color:#593a27;border-radius:10px;padding:7px 10px;font-size:12px;font-weight:650}
+.photo-preview{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0 0 31px}.photo-preview img{width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid #ddd}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:8px 0 28px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.toolbar button{flex:1}
+button{cursor:pointer}.history h2{margin:0 0 10px;font-size:16px}.history-item{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #eee5db;font-size:13px}
+.empty{color:var(--muted);font-size:13px}.danger{color:#8c3428}
+@media(min-width:600px){main{padding:22px}.section{padding:19px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><img src="alpha-icon.png" alt="Logo Alpha"><div><h1>Alpha • Checklist</h1><p class="sub">Rotina de fechamento · Registro diário</p></div></div></header>
+<main>
+  <section class="progress-card">
+    <div class="progress-line"><span>Conclusão de hoje</span><strong id="percent">0%</strong></div>
+    <div class="track"><div class="bar" id="bar"></div></div>
+    <p class="sub" style="color:#806d5c;margin:9px 0 0" id="count">0 de 15 tarefas concluídas</p>
+  </section>
+  <div class="toolbar">
+    <button class="smallbtn" id="shareAll">Compartilhar fotos de hoje</button>
+    <button class="smallbtn" id="historyToggle">Ver histórico mensal</button>
+  </div>
+  <div id="sections"></div>
+  <section class="history" id="history" hidden>
+    <h2>Histórico mensal</h2>
+    <div id="historyList" class="empty">Nenhum registro anterior ainda.</div>
+  </section>
+  <footer>Os registros ficam neste aparelho. O compartilhamento é manual.</footer>
+</main>
+<script>
+const GROUPS = [
+ {name:"1. Equipamentos e Alimentos",tasks:[
+  "Freezer: limpo, organizado e abastecido",
+  "Geladeiras de bebidas: totalmente abastecidas",
+  "Vitrine: limpa e abastecida adequadamente",
+  "Fornos: limpos internamente e externamente",
+  "Leiteira: higienizada e dentro da geladeira",
+  "Galões de água (cheios) e pia (água limpa/cheia, suja/vazio)"
+ ]},
+ {name:"2. Café e Utensílios",tasks:[
+  "Cafeteria: limpa, sem café, fora da tomada",
+  "Coador da cafeteira: limpo e higienizado",
+  "Cafeteira e derretedeira: desligadas/fora da tomada",
+  "Suportes abastecidos (canudos, guardanapos, papel toalha etc.)"
+ ]},
+ {name:"3. Limpeza Final e Caixa",tasks:[
+  "Bancada e pia: limpas, organizadas, sem resíduos",
+  "Chão: limpo em toda área de atendimento",
+  "Panos e baldes: limpos e organizados",
+  "Armários: limpos e organizados",
+  "Fechar o caixa: conferência e sistema"
+ ]}
+];
+const KEY="alphaChecklist_v1";
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch{return {}}};
+let db=read(), date=today();
+if(!db[date]) db[date]={checks:{},photos:{}};
+function save(){localStorage.setItem(KEY,JSON.stringify(db));}
+function current(){return db[date]||(db[date]={checks:{},photos:{}})}
+function allTasks(){return GROUPS.flatMap(g=>g.tasks)}
+function updateProgress(){
+ const total=allTasks().length, done=Object.values(current().checks).filter(Boolean).length;
+ const pct=Math.round(done/total*100);
+ document.getElementById("percent").textContent=pct+"%";
+ document.getElementById("bar").style.width=pct+"%";
+ document.getElementById("count").textContent=`${done} de ${total} tarefas concluídas`;
+}
+function render(){
+ const root=document.getElementById("sections");root.innerHTML="";
+ GROUPS.forEach((g,gi)=>{
+  const section=document.createElement("section");section.className="section";
+  const h=document.createElement("h2");h.textContent=g.name;section.appendChild(h);
+  g.tasks.forEach((name,ti)=>{
+   const id=`${gi}-${ti}`, task=document.createElement("div");task.className="task"+(current().checks[id]?" done":"");
+   const top=document.createElement("div");top.className="tasktop";
+   const check=document.createElement("input");check.type="checkbox";check.checked=!!current().checks[id];check.setAttribute("aria-label","Concluir: "+name);
+   check.addEventListener("change",()=>{current().checks[id]=check.checked;save();render();});
+   const label=document.createElement("div");label.className="taskname";label.textContent=name;
+   top.append(check,label);task.appendChild(top);
+   const actions=document.createElement("div");actions.className="task-actions";
+   const photo=document.createElement("button");photo.className="smallbtn";photo.textContent="📸 Adicionar foto";
+   const file=document.createElement("input");file.type="file";file.accept="image/*";file.capture="environment";file.hidden=true;
+   photo.addEventListener("click",()=>file.click());
+   file.addEventListener("change",async()=>{if(!file.files[0])return;const data=await compress(file.files[0]);current().photos[id]=current().photos[id]||[];current().photos[id].push(data);save();render();});
+   actions.append(photo,file);
+   const pics=current().photos[id]||[];
+   if(pics.length){const share=document.createElement("button");share.className="smallbtn";share.textContent=`Compartilhar ${pics.length} foto(s)`;share.addEventListener("click",()=>sharePhotos(pics,`Alpha - ${name}`));actions.append(share);}
+   task.appendChild(actions);
+   if(pics.length){const previews=document.createElement("div");previews.className="photo-preview";pics.forEach((src,i)=>{const im=document.createElement("img");im.src=src;im.alt="Foto da tarefa";im.addEventListener("click",()=>{if(confirm("Remover esta foto?")){current().photos[id].splice(i,1);save();render();}});previews.append(im);});task.append(previews);}
+   section.append(task);
+  });
+  root.append(section);
+ });
+ updateProgress();
+}
+function compress(file){return new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>{const im=new Image();im.onload=()=>{const max=1280,scale=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL("image/jpeg",.78));};im.src=reader.result;};reader.readAsDataURL(file);});}
+async function sharePhotos(list,title){
+ const files=list.map((src,i)=>{const [meta,b64]=src.split(",");const mime=(meta.match(/:(.*?);/)||[])[1]||"image/jpeg";const bin=atob(b64),arr=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)arr[j]=bin.charCodeAt(j);return new File([arr],`alpha-${i+1}.jpg`,{type:mime});});
+ try{if(navigator.canShare&&navigator.canShare({files}))await navigator.share({title,text:title,files});else if(navigator.share)await navigator.share({title,text:"Fotos do checklist Alpha"});else{files.forEach(f=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click();URL.revokeObjectURL(a.href);});alert("As fotos foram baixadas para compartilhar manualmente.");}}catch(e){if(e.name!=="AbortError")alert("Não foi possível abrir o compartilhamento neste aparelho.");}
+}
+document.getElementById("shareAll").addEventListener("click",()=>{const pics=Object.values(current().photos).flat();if(!pics.length){alert("Ainda não há fotos registradas hoje.");return;}sharePhotos(pics,"Alpha - Fotos do checklist de hoje");});
+document.getElementById("historyToggle").addEventListener("click",()=>{const el=document.getElementById("history");el.hidden=!el.hidden;if(!el.hidden)renderHistory();});
+function renderHistory(){
+ const list=document.getElementById("historyList");const month=date.slice(0,7);
+ const days=Object.keys(db).filter(k=>k.startsWith(month)).sort().reverse();
+ if(!days.length){list.textContent="Nenhum registro neste mês.";return;}
+ list.innerHTML="";
+ days.forEach(day=>{const rec=db[day],done=Object.values(rec.checks||{}).filter(Boolean).length,pct=Math.round(done/allTasks().length*100);
+  const row=document.createElement("div");row.className="history-item";
+  const left=document.createElement("span");left.textContent=new Date(day+"T12:00:00").toLocaleDateString("pt-BR");
+  const right=document.createElement("strong");right.textContent=`${pct}% · ${done}/15`;
+  row.append(left,right);list.append(row);
+ });
+}
+save();render();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script>
+</body></html>
